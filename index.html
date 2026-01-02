@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-time RAG System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .gradient-bg {
+            background: linear-gradient(-45deg, #667eea, #764ba2, #f093fb, #f5576c);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .hover-scale {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .hover-scale:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+        .typing-indicator {
+            display: inline-block;
+            animation: typing 1.4s infinite;
+        }
+        @keyframes typing {
+            0%, 60%, 100% { opacity: 0.3; }
+            30% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen" x-data="ragApp()">
+    
+    <!-- Login/Register Modal -->
+    <div x-show="!isLoggedIn" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="glass-effect rounded-2xl p-8 max-w-md w-full">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-purple-600 to-blue-600 rounded-full mb-4">
+                    <i class="fas fa-brain text-white text-3xl"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-white mb-2">Real-time RAG System</h1>
+                <p class="text-gray-200">Advanced Retrieval-Augmented Generation Platform</p>
+            </div>
+            
+            <div x-show="currentView === 'login'">
+                <form @submit.prevent="login" class="space-y-4">
+                    <div>
+                        <label for="email" class="block text-white text-sm font-medium mb-2">Email</label>
+                        <input id="email" type="email" x-model="loginForm.email" required
+                               class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                               placeholder="Enter your email"
+                               title="Email address for login">
+                    </div>
+                    <div>
+                        <label for="password" class="block text-white text-sm font-medium mb-2">Password</label>
+                        <input id="password" type="password" x-model="loginForm.password" required
+                               class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                               placeholder="Enter your password"
+                               title="Password for login">
+                    </div>
+                    <button type="submit" :disabled="loading"
+                            class="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-700 transition-all duration-300 disabled:opacity-50"
+                            title="Sign in to your account">
+                        <span x-show="!loading">Sign In</span>
+                        <span x-show="loading" class="typing-indicator">Signing in...</span>
+                    </button>
+                </form>
+                <p class="text-center mt-6 text-gray-200">
+                    Don't have an account? 
+                    <button @click="currentView = 'register'" class="text-purple-300 hover:text-purple-200 underline">Sign up</button>
+                </p>
+            </div>
+            
+            <div x-show="currentView === 'register'">
+                <form @submit.prevent="register" class="space-y-4">
+                    <div>
+                        <label for="fullName" class="block text-white text-sm font-medium mb-2">Full Name</label>
+                        <input id="fullName" type="text" x-model="registerForm.name" required
+                               class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                               placeholder="Enter your full name"
+                               title="Full name for user registration">
+                    </div>
+                    <div>
+                        <label for="email" class="block text-white text-sm font-medium mb-2">Email</label>
+                        <input id="email" type="email" x-model="registerForm.email" required
+                               class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                               placeholder="Enter your email"
+                               title="Email address for user registration">
+                    </div>
+                    <div>
+                        <label for="password" class="block text-white text-sm font-medium mb-2">Password</label>
+                        <input id="password" type="password" x-model="registerForm.password" required
+                               class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                               placeholder="Create a password"
+                               title="Password for new user account">
+                    </div>
+                    <button type="submit" :disabled="loading"
+                            class="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-700 transition-all duration-300 disabled:opacity-50"
+                            title="Create a new user account">
+                        <span x-show="!loading">Create Account</span>
+                        <span x-show="loading" class="typing-indicator">Creating account...</span>
+                    </button>
+                </form>
+                <p class="text-center mt-6 text-gray-200">
+                    Already have an account? 
+                    <button @click="currentView = 'login'" class="text-purple-300 hover:text-purple-200 underline">Sign in</button>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div x-show="isLoggedIn" class="min-h-screen">
+        <!-- Navigation -->
+        <nav class="glass-effect sticky top-0 z-40">
+            <div class="container mx-auto px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center justify-center w-10 h-10 bg-gradient-to-br from-purple-600 to-blue-600 rounded-full">
+                            <i class="fas fa-brain text-white"></i>
+                        </div>
+                        <h1 class="text-xl font-bold text-white">RAG System</h1>
+                    </div>
+                    <div class="flex items-center space-x-6">
+                        <button @click="currentTab = 'dashboard'" 
+                                :class="currentTab === 'dashboard' ? 'text-white' : 'text-gray-300'"
+                                class="hover:text-white transition-colors"
+                                title="View dashboard with statistics and analytics">
+                            <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+                        </button>
+                        <button @click="currentTab = 'query'" 
+                                :class="currentTab === 'query' ? 'text-white' : 'text-gray-300'"
+                                class="hover:text-white transition-colors"
+                                title="Query the RAG system with natural language">
+                            <i class="fas fa-search mr-2"></i>Query
+                        </button>
+                        <button @click="currentTab = 'ingest'" 
+                                :class="currentTab === 'ingest' ? 'text-white' : 'text-gray-300'"
+                                class="hover:text-white transition-colors"
+                                title="Ingest documents into the RAG system">
+                            <i class="fas fa-upload mr-2"></i>Ingest
+                        </button>
+                        <button @click="currentTab = 'analytics'" 
+                                :class="currentTab === 'analytics' ? 'text-white' : 'text-gray-300'"
+                                class="hover:text-white transition-colors"
+                                title="View system analytics and performance metrics">
+                            <i class="fas fa-chart-line mr-2"></i>Analytics
+                        </button>
+                        <div class="relative">
+                            <button @click="showProfile = !showProfile" class="flex items-center text-white hover:text-gray-200" title="User profile menu">
+                                <i class="fas fa-user-circle text-2xl"></i>
+                            </button>
+                            <div x-show="showProfile" @click.away="showProfile = false" 
+                                 class="absolute right-0 mt-2 w-48 glass-effect rounded-lg py-2">
+                                <div class="px-4 py-2 text-white border-b border-white/20">
+                                    <p class="font-semibold" x-text="user.name"></p>
+                                    <p class="text-sm text-gray-300" x-text="user.email"></p>
+                                </div>
+                                <button @click="logout" class="w-full text-left px-4 py-2 text-white hover:bg-white/10 transition-colors">
+                                    <i class="fas fa-sign-out-alt mr-2"></i>Logout
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Dashboard Content -->
+        <div class="container mx-auto px-6 py-8">
+            <!-- Dashboard Tab -->
+            <div x-show="currentTab === 'dashboard'" class="space-y-6">
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="glass-effect rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-200 text-sm">Total Documents</p>
+                                <p class="text-3xl font-bold text-white" x-text="stats.totalDocuments">1,234</p>
+                            </div>
+                            <div class="w-12 h-12 bg-blue-500-20 rounded-full flex items-center justify-center">
+                                <i class="fas fa-file-alt text-blue-400 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="glass-effect rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-200 text-sm">Queries Today</p>
+                                <p class="text-3xl font-bold text-white" x-text="stats.queriesToday">567</p>
+                            </div>
+                            <div class="w-12 h-12 bg-green-500-20 rounded-full flex items-center justify-center">
+                                <i class="fas fa-search text-green-400 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="glass-effect rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-200 text-sm">Avg Response Time</p>
+                                <p class="text-3xl font-bold text-white" x-text="stats.avgResponseTime">245ms</p>
+                            </div>
+                            <div class="w-12 h-12 bg-purple-500-20 rounded-full flex items-center justify-center">
+                                <i class="fas fa-clock text-purple-400 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="glass-effect rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-200 text-sm">Success Rate</p>
+                                <p class="text-3xl font-bold text-white" x-text="stats.successRate">98.5%</p>
+                            </div>
+                            <div class="w-12 h-12 bg-yellow-500-20 rounded-full flex items-center justify-center">
+                                <i class="fas fa-chart-line text-yellow-400 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass-effect rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Query Volume</h3>
+                        <canvas id="queryChart" width="400" height="200"></canvas>
+                    </div>
+                    <div class="glass-effect rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Response Time Distribution</h3>
+                        <canvas id="responseChart" width="400" height="200"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="glass-effect rounded-xl p-6">
+                    <h3 class="text-xl font-semibold text-white mb-4">Recent Activity</h3>
+                    <div class="space-y-3">
+                        <template x-for="activity in recentActivity" :key="activity.id">
+                            <div class="flex items-center justify-between p-3 bg-white/5 rounded-lg">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center"
+                                         :class="activity.type === 'query' ? 'bg-blue-500-20' : 'bg-green-500-20'">
+                                        <i :class="activity.type === 'query' ? 'fas fa-search text-blue-400' : 'fas fa-upload text-green-400'"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-white font-medium" x-text="activity.description"></p>
+                                        <p class="text-gray-400 text-sm" x-text="activity.time"></p>
+                                    </div>
+                                </div>
+                                <span class="text-gray-400 text-sm" x-text="activity.status"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Query Tab -->
+            <div x-show="currentTab === 'query'" class="max-w-4xl mx-auto">
+                <div class="glass-effect rounded-xl p-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-2xl font-bold text-white">Query RAG System</h2>
+                        <button @click="askQuestion" 
+                                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                title="Ask a question with sample data">
+                            <i class="fas fa-question-circle mr-2"></i>Ask Question
+                        </button>
+                    </div>
+                    <form @submit.prevent="performQuery" class="space-y-6">
+                        <div>
+                            <label for="query" class="block text-white text-sm font-medium mb-2">Your Query</label>
+                            <textarea id="query" x-model="queryForm.text" rows="4" required
+                                  class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                  placeholder="Ask anything about your documents..."
+                                  title="Enter your question or query for the RAG system"
+                                  aria-label="Query input field"></textarea>
+                        </div>
+                        <button type="submit" :disabled="queryLoading"
+                                class="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-700 transition-all duration-300 disabled:opacity-50"
+                                title="Submit your query to the RAG system">
+                        <span x-show="!queryLoading">Submit Query</span>
+                        <span x-show="queryLoading" class="typing-indicator">Processing...</span>
+                    </button>
+                    </form>
+
+                    <!-- Query Results -->
+                    <div x-show="queryResult" class="mt-8 space-y-4">
+                        <h3 class="text-xl font-semibold text-white">Response</h3>
+                        <div class="glass-effect rounded-lg p-6">
+                            <p class="text-white leading-relaxed" x-text="queryResult"></p>
+                        </div>
+                        
+                        <h4 class="text-lg font-semibold text-white mt-6">Context Used</h4>
+                        <div class="space-y-3">
+                            <template x-for="context in queryContext" :key="context.id">
+                                <div class="glass-effect rounded-lg p-4">
+                                    <p class="text-gray-300 text-sm mb-2">Document: <span x-text="context.document_id"></span></p>
+                                    <p class="text-white" x-text="context.content"></p>
+                                    <p class="text-gray-400 text-sm mt-2">Relevance: <span x-text="context.score"></span></p>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ingest Tab -->
+            <div x-show="currentTab === 'ingest'" class="max-w-4xl mx-auto">
+                <div class="glass-effect rounded-xl p-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-2xl font-bold text-white">Ingest Documents</h2>
+                        <div class="flex space-x-2">
+                            <button @click="loadSampleData" 
+                                    class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                                    title="Load sample document data">
+                                <i class="fas fa-database mr-2"></i>Load Sample
+                            </button>
+                            <label class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+                                   title="Upload document file">
+                                <i class="fas fa-upload mr-2"></i>Upload File
+                                <input type="file" @change="handleFileUpload" accept=".txt,.pdf,.doc,.docx" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                    <form @submit.prevent="ingestDocument" class="space-y-6">
+                        <div>
+                            <label for="documentId" class="block text-white text-sm font-medium mb-2">Document ID</label>
+                            <input id="documentId" type="text" x-model="ingestForm.documentId" required
+                                   class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                   placeholder="Unique document identifier"
+                                   title="Unique identifier for the document">
+                        </div>
+                        <div>
+                            <label for="content" class="block text-white text-sm font-medium mb-2">Content</label>
+                            <textarea id="content" x-model="ingestForm.content" rows="6" required
+                                      class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                      placeholder="Document content to be indexed..."
+                                      title="Content of the document to be indexed"></textarea>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="source" class="block text-white text-sm font-medium mb-2">Source</label>
+                                <input id="source" type="text" x-model="ingestForm.source"
+                                       class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                       placeholder="Document source (optional)"
+                                       title="Source of the document (e.g., website, book, paper)">
+                            </div>
+                            <div>
+                                <label for="category" class="block text-white text-sm font-medium mb-2">Category</label>
+                                <input id="category" type="text" x-model="ingestForm.category"
+                                       class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                       placeholder="Document category (optional)"
+                                       title="Category for organizing documents (e.g., research, technical, news)">
+                            </div>
+                        </div>
+                        <button type="submit" :disabled="ingestLoading"
+                                class="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-700 transition-all duration-300 disabled:opacity-50"
+                                title="Ingest the document into the RAG system">
+                            <span x-show="!ingestLoading">Ingest Document</span>
+                            <span x-show="ingestLoading" class="typing-indicator">Processing...</span>
+                        </button>
+                    </form>
+
+                    <!-- Ingest Status -->
+                    <div x-show="ingestStatus" class="mt-6">
+                        <div class="glass-effect rounded-lg p-4">
+                            <p class="text-white" x-text="ingestStatus"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Tab -->
+            <div x-show="currentTab === 'analytics'" class="space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass-effect rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Performance Metrics</h3>
+                        <canvas id="performanceChart" width="400" height="200"></canvas>
+                    </div>
+                    <div class="glass-effect rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Document Categories</h3>
+                        <canvas id="categoryChart" width="400" height="200"></canvas>
+                    </div>
+                </div>
+                
+                <div class="glass-effect rounded-xl p-6">
+                    <h3 class="text-xl font-semibold text-white mb-4">System Health</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="text-center">
+                            <div class="w-16 h-16 mx-auto mb-2 bg-green-500-20 rounded-full flex items-center justify-center">
+                                <i class="fas fa-check-circle text-green-400 text-2xl"></i>
+                            </div>
+                            <p class="text-white font-semibold">API Status</p>
+                            <p class="text-green-400">Healthy</p>
+                        </div>
+                        <div class="text-center">
+                            <div class="w-16 h-16 mx-auto mb-2 bg-blue-500-20 rounded-full flex items-center justify-center">
+                                <i class="fas fa-database text-blue-400 text-2xl"></i>
+                            </div>
+                            <p class="text-white font-semibold">Vector Store</p>
+                            <p class="text-blue-400">Connected</p>
+                        </div>
+                        <div class="text-center">
+                            <div class="w-16 h-16 mx-auto mb-2 bg-purple-500-20 rounded-full flex items-center justify-center">
+                                <i class="fas fa-robot text-purple-400 text-2xl"></i>
+                            </div>
+                            <p class="text-white font-semibold">LLM Service</p>
+                            <p class="text-purple-400">Ready</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function ragApp() {
+            return {
+                isLoggedIn: false,
+                currentView: 'login',
+                currentTab: 'dashboard',
+                showProfile: false,
+                loading: false,
+                queryLoading: false,
+                ingestLoading: false,
+                user: {
+                    name: 'John Doe',
+                    email: 'john@example.com'
+                },
+                loginForm: {
+                    email: '',
+                    password: ''
+                },
+                registerForm: {
+                    name: '',
+                    email: '',
+                    password: ''
+                },
+                queryForm: {
+                    text: '',
+                    maxContext: 5,
+                    temperature: 0.7,
+                    stream: false
+                },
+                ingestForm: {
+                    documentId: '',
+                    content: '',
+                    source: '',
+                    category: ''
+                },
+                queryResult: '',
+                queryContext: [],
+                ingestStatus: '',
+                stats: {
+                    totalDocuments: 1234,
+                    queriesToday: 567,
+                    avgResponseTime: '245ms',
+                    successRate: '98.5%'
+                },
+                recentActivity: [
+                    { id: 1, type: 'query', description: 'Query about machine learning', time: '2 mins ago', status: 'Completed' },
+                    { id: 2, type: 'ingest', description: 'Uploaded research paper', time: '5 mins ago', status: 'Processing' },
+                    { id: 3, type: 'query', description: 'Search for AI trends', time: '8 mins ago', status: 'Completed' },
+                    { id: 4, type: 'ingest', description: 'Added technical documentation', time: '12 mins ago', status: 'Completed' }
+                ],
+                uploadedDocuments: [], // Store uploaded documents for querying
+                
+                init() {
+                    this.initCharts();
+                },
+                
+                login() {
+                    this.loading = true;
+                    setTimeout(() => {
+                        this.isLoggedIn = true;
+                        this.loading = false;
+                    }, 1000);
+                },
+                
+                register() {
+                    this.loading = true;
+                    setTimeout(() => {
+                        this.isLoggedIn = true;
+                        this.loading = false;
+                    }, 1000);
+                },
+                
+                logout() {
+                    this.isLoggedIn = false;
+                    this.showProfile = false;
+                    this.currentView = 'login';
+                },
+                
+                async performQuery() {
+                    this.queryLoading = true;
+                    
+                    // First search uploaded documents
+                    const uploadedResults = this.searchUploadedDocuments(this.queryForm.text);
+                    
+                    // If we have uploaded document results, use them
+                    if (uploadedResults.length > 0) {
+                        setTimeout(() => {
+                            this.queryResult = this.generateAnswer(this.queryForm.text, uploadedResults);
+                            this.queryContext = uploadedResults;
+                            this.queryLoading = false;
+                        }, 1500);
+                    } else {
+                        // Fallback to sample data or API call
+                        setTimeout(() => {
+                            this.queryResult = this.generateAnswer(this.queryForm.text, uploadedResults);
+                            this.queryContext = uploadedResults;
+                            this.queryLoading = false;
+                        }, 1500);
+                    }
+                },
+                
+                async ingestDocument() {
+                    this.ingestLoading = true;
+                    
+                    // Simulate document ingestion
+                    setTimeout(() => {
+                        this.ingestStatus = `Document "${this.ingestForm.documentId}" successfully ingested and indexed.`;
+                        this.ingestForm = { documentId: '', content: '', source: '', category: '' };
+                        
+                        // Update stats
+                        this.stats.totalDocuments += 1;
+                        
+                        setTimeout(() => {
+                            this.ingestStatus = '';
+                        }, 3000);
+                    }, 2000);
+                    
+                    this.ingestLoading = false;
+                },
+                
+                askQuestion() {
+                    // Sample questions and answers
+                    const sampleQA = [
+                        {
+                            question: "What is machine learning?",
+                            answer: "Machine learning is a subset of artificial intelligence that focuses on algorithms that can learn from and make predictions on data. The field has evolved significantly with deep learning architectures and transformer models revolutionizing natural language processing and computer vision tasks.",
+                            context: [
+                                { id: 1, document_id: 'doc_001', content: 'Machine learning is a subset of artificial intelligence that focuses on algorithms that can learn from and make predictions on data...', score: 0.95 }
+                            ]
+                        },
+                        {
+                            question: "How does RAG work?",
+                            answer: "Retrieval-Augmented Generation (RAG) combines the power of large language models with external knowledge retrieval. This approach allows AI systems to provide more accurate, up-to-date, and verifiable responses by referencing specific documents during generation.",
+                            context: [
+                                { id: 2, document_id: 'doc_002', content: 'Retrieval-Augmented Generation (RAG) combines the power of large language models with external knowledge retrieval...', score: 0.92 }
+                            ]
+                        },
+                        {
+                            question: "What are vector databases?",
+                            answer: "Vector databases are specialized databases designed to store and query high-dimensional vectors efficiently. They use techniques like approximate nearest neighbor search to quickly find similar vectors, making them essential for semantic search and recommendation systems.",
+                            context: [
+                                { id: 3, document_id: 'doc_003', content: 'Vector databases are specialized databases designed to store and query high-dimensional vectors efficiently...', score: 0.89 }
+                            ]
+                        }
+                    ];
+                    
+                    // Select a random sample
+                    const sample = sampleQA[Math.floor(Math.random() * sampleQA.length)];
+                    
+                    // Set the query and show result
+                    this.queryForm.text = sample.question;
+                    this.queryResult = sample.answer;
+                    this.queryContext = sample.context;
+                },
+                
+                handleFileUpload(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    
+                    // Generate unique document ID from filename
+                    const fileName = file.name.replace(/\.[^/.]+$/, "");
+                    const timestamp = new Date().getTime();
+                    const documentId = `upload_${timestamp}_${fileName}`;
+                    
+                    // Read file content with smart processing
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        let content = e.target.result;
+                        
+                        // Smart processing for different file types
+                        if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+                            // For PDF files, we'd use a PDF parser in production
+                            content = `[PDF Content] ${content.substring(0, 1000)}...`;
+                        } else if (file.name.endsWith('.doc') || file.name.endsWith('.docx')) {
+                            // For Word documents, we'd use a DOC parser in production
+                            content = `[Document Content] ${content.substring(0, 1000)}...`;
+                        }
+                        
+                        // Store uploaded content in memory for querying
+                        this.uploadedDocuments = this.uploadedDocuments || [];
+                        this.uploadedDocuments.push({
+                            documentId: documentId,
+                            content: content,
+                            source: file.name,
+                            category: this.detectCategory(content, fileName),
+                            uploadTime: new Date().toISOString()
+                        });
+                        
+                        // Auto-fill form
+                        this.ingestForm = {
+                            documentId: documentId,
+                            content: content,
+                            source: file.name,
+                            category: this.detectCategory(content, fileName)
+                        };
+                        
+                        this.ingestStatus = `File "${file.name}" loaded successfully. Content is now available for querying. Click "Ingest Document" to process permanently.`;
+                        
+                        setTimeout(() => {
+                            this.ingestStatus = '';
+                        }, 5000);
+                    };
+                    
+                    reader.onerror = () => {
+                        this.ingestStatus = `Error reading file: ${file.name}`;
+                        setTimeout(() => {
+                            this.ingestStatus = '';
+                        }, 3000);
+                    };
+                    
+                    // Read as text (for demo - in production would handle PDF/DOC parsing)
+                    reader.readAsText(file);
+                },
+                
+                detectCategory(content, fileName) {
+                    // Smart category detection based on content and filename
+                    const lowerContent = content.toLowerCase();
+                    const lowerFileName = fileName.toLowerCase();
+                    
+                    if (lowerContent.includes('machine learning') || lowerContent.includes('ai') || lowerContent.includes('algorithm')) {
+                        return 'AI/ML';
+                    } else if (lowerContent.includes('database') || lowerContent.includes('vector')) {
+                        return 'Database';
+                    } else if (lowerContent.includes('nlp') || lowerContent.includes('language processing')) {
+                        return 'NLP';
+                    } else if (lowerContent.includes('kafka') || lowerContent.includes('streaming')) {
+                        return 'Streaming';
+                    } else if (lowerFileName.includes('research') || lowerFileName.includes('paper')) {
+                        return 'Research';
+                    } else if (lowerFileName.includes('doc') || lowerFileName.includes('report')) {
+                        return 'Document';
+                    } else {
+                        return 'General';
+                    }
+                },
+                
+                searchUploadedDocuments(query) {
+                    // Search through uploaded documents for relevant content
+                    if (!this.uploadedDocuments || this.uploadedDocuments.length === 0) {
+                        return [];
+                    }
+                    
+                    const lowerQuery = query.toLowerCase();
+                    const results = [];
+                    
+                    this.uploadedDocuments.forEach(doc => {
+                        const lowerContent = doc.content.toLowerCase();
+                        
+                        // Simple keyword matching (in production, would use semantic search)
+                        if (lowerContent.includes(lowerQuery) || 
+                            lowerQuery.split(' ').some(word => lowerContent.includes(word))) {
+                            
+                            // Calculate relevance score
+                            const score = this.calculateRelevance(lowerQuery, lowerContent);
+                            
+                            results.push({
+                                id: results.length + 1,
+                                document_id: doc.documentId,
+                                content: doc.content.substring(0, 200) + '...', // Show preview
+                                score: score,
+                                source: doc.source,
+                                category: doc.category
+                            });
+                        }
+                    });
+                    
+                    // Sort by relevance score
+                    return results.sort((a, b) => b.score - a.score).slice(0, 5);
+                },
+                
+                calculateRelevance(query, content) {
+                    // Simple relevance calculation (in production, would use semantic similarity)
+                    const queryWords = query.split(' ').filter(word => word.length > 2);
+                    let matches = 0;
+                    
+                    queryWords.forEach(word => {
+                        if (content.includes(word)) {
+                            matches++;
+                        }
+                    });
+                    
+                    return Math.min(matches / queryWords.length, 1.0);
+                },
+                
+                generateAnswer(query, context) {
+                    // Generate answer based on context and query
+                    if (context.length === 0) {
+                        return "I couldn't find relevant information in your uploaded documents. Please try uploading documents related to your query.";
+                    }
+                    
+                    // Simple answer generation based on context
+                    const lowerQuery = query.toLowerCase();
+                    let answer = `Based on your uploaded documents, `;
+                    
+                    if (lowerQuery.includes('what is') || lowerQuery.includes('define')) {
+                        answer += `I found information about ${context[0].category} topics. The documents mention that ${context[0].content.substring(0, 100)}...`;
+                    } else if (lowerQuery.includes('how does') || lowerQuery.includes('how to')) {
+                        answer += `the ${context[0].category} processes work by ${context[0].content.substring(0, 100)}...`;
+                    } else {
+                        answer += `I found ${context.length} relevant document(s) about your query. The most relevant document (${context[0].document_id}) contains: ${context[0].content.substring(0, 150)}...`;
+                    }
+                    
+                    return answer;
+                },
+                
+                loadSampleData() {
+                    const sampleDocuments = [
+                        {
+                            documentId: 'doc_001',
+                            content: 'Machine learning is a subset of artificial intelligence that focuses on algorithms that can learn from and make predictions on data. The field has evolved significantly with deep learning architectures and transformer models revolutionizing natural language processing and computer vision tasks.',
+                            source: 'Research Paper',
+                            category: 'Technical'
+                        },
+                        {
+                            documentId: 'doc_002',
+                            content: 'Retrieval-Augmented Generation (RAG) combines the power of large language models with external knowledge retrieval. This approach allows AI systems to provide more accurate, up-to-date, and verifiable responses by referencing specific documents during generation.',
+                            source: 'Technical Documentation',
+                            category: 'AI Systems'
+                        },
+                        {
+                            documentId: 'doc_003',
+                            content: 'Vector databases are specialized databases designed to store and query high-dimensional vectors efficiently. They use techniques like approximate nearest neighbor search to quickly find similar vectors, making them essential for semantic search and recommendation systems.',
+                            source: 'Database Guide',
+                            category: 'Database'
+                        },
+                        {
+                            documentId: 'doc_004',
+                            content: 'Natural Language Processing (NLP) has transformed from rule-based systems to neural network approaches. Modern NLP models like BERT, GPT, and T5 have achieved state-of-the-art performance on tasks ranging from translation to question answering.',
+                            source: 'AI Research',
+                            category: 'NLP'
+                        },
+                        {
+                            documentId: 'doc_005',
+                            content: 'Real-time data processing enables applications to respond to events as they happen. Technologies like Apache Kafka, WebSocket, and serverless functions provide the infrastructure for building responsive, event-driven systems.',
+                            source: 'System Architecture',
+                            category: 'Streaming'
+                        }
+                    ];
+                    
+                    // Load first sample document
+                    const sample = sampleDocuments[0];
+                    this.ingestForm = {
+                        documentId: sample.documentId,
+                        content: sample.content,
+                        source: sample.source,
+                        category: sample.category
+                    };
+                    
+                    this.ingestStatus = `Sample data loaded: "${sample.documentId}". You can modify or ingest as-is.`;
+                    
+                    setTimeout(() => {
+                        this.ingestStatus = '';
+                    }, 5000);
+                },
+                
+                initCharts() {
+                    const queryCtx = document.getElementById('queryChart').getContext('2d');
+                    new Chart(queryCtx, {
+                        type: 'line',
+                        data: {
+                            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                            datasets: [{
+                                label: 'Queries',
+                                data: [120, 190, 300, 500, 200, 300, 450],
+                                borderColor: 'rgb(147, 51, 234)',
+                                backgroundColor: 'rgba(147, 51, 234, 0.1)',
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: { labels: { color: 'white' } }
+                            },
+                            scales: {
+                                y: { ticks: { color: 'white' }, grid: { color: 'rgba(255,255,255,0.1)' } },
+                                x: { ticks: { color: 'white' }, grid: { color: 'rgba(255,255,255,0.1)' } }
+                            }
+                        }
+                    });
+                    
+                    // Response Time Chart
+                    const responseCtx = document.getElementById('responseChart').getContext('2d');
+                    new Chart(responseCtx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['<100ms', '100-200ms', '200-500ms', '>500ms'],
+                            datasets: [{
+                                label: 'Response Time Distribution',
+                                data: [45, 30, 20, 5],
+                                backgroundColor: [
+                                    'rgba(34, 197, 94, 0.8)',
+                                    'rgba(59, 130, 246, 0.8)',
+                                    'rgba(251, 191, 36, 0.8)',
+                                    'rgba(239, 68, 68, 0.8)'
+                                ]
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: { labels: { color: 'white' } }
+                            },
+                            scales: {
+                                y: { ticks: { color: 'white' }, grid: { color: 'rgba(255,255,255,0.1)' } },
+                                x: { ticks: { color: 'white' }, grid: { color: 'rgba(255,255,255,0.1)' } }
+                            }
+                        }
+                    });
+                    
+                    // Performance Chart
+                    const perfCtx = document.getElementById('performanceChart');
+                    if (perfCtx) {
+                        new Chart(perfCtx, {
+                            type: 'radar',
+                            data: {
+                                labels: ['Speed', 'Accuracy', 'Reliability', 'Scalability', 'Efficiency'],
+                                datasets: [{
+                                    label: 'Current Performance',
+                                    data: [85, 92, 88, 79, 90],
+                                    borderColor: 'rgb(147, 51, 234)',
+                                    backgroundColor: 'rgba(147, 51, 234, 0.2)'
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                plugins: {
+                                    legend: { labels: { color: 'white' } }
+                                },
+                                scales: {
+                                    r: {
+                                        ticks: { color: 'white' },
+                                        grid: { color: 'rgba(255,255,255,0.1)' },
+                                        pointLabels: { color: 'white' }
+                                    }
+                                }
+                            }
+                        });
+                    }
+                    
+                    // Category Chart
+                    const catCtx = document.getElementById('categoryChart');
+                    if (catCtx) {
+                        new Chart(catCtx, {
+                            type: 'doughnut',
+                            data: {
+                                labels: ['Research', 'Documentation', 'News', 'Technical', 'Other'],
+                                datasets: [{
+                                    data: [30, 25, 20, 15, 10],
+                                    backgroundColor: [
+                                        'rgba(147, 51, 234, 0.8)',
+                                        'rgba(59, 130, 246, 0.8)',
+                                        'rgba(34, 197, 94, 0.8)',
+                                        'rgba(251, 191, 36, 0.8)',
+                                        'rgba(239, 68, 68, 0.8)'
+                                    ]
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                plugins: {
+                                    legend: { labels: { color: 'white' } }
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
